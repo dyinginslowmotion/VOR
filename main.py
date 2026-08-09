@@ -84,9 +84,13 @@ async def close_quietly(writer: Optional[asyncio.StreamWriter], websocket: WebSo
         pass
 
 
-@app.websocket("/")
-async def vless_ws(websocket: WebSocket):
+@app.websocket("/ws/{uuid}")
+async def vless_ws(websocket: WebSocket, uuid: str):
     await websocket.accept()
+    if uuid != UUID:
+        await websocket.close(code=1008, reason="invalid uuid")
+        return
+
     remote_reader: Optional[asyncio.StreamReader] = None
     remote_writer: Optional[asyncio.StreamWriter] = None
     ws_to_remote_task: Optional[asyncio.Task[None]] = None
@@ -100,11 +104,11 @@ async def vless_ws(websocket: WebSocket):
         await close_quietly(remote_writer, websocket)
 
     try:
-        first_message = await websocket.receive_bytes()
+        first_msg = await websocket.receive()
+        first_message = first_msg.get("bytes") or (first_msg.get("text") or "").encode()
         version_byte, host, port, payload = parse_vless_handshake(first_message)
 
         remote_reader, remote_writer = await open_remote(host, port)
-        await websocket.send_bytes(bytes([version_byte]))
 
         if payload:
             remote_writer.write(payload)
@@ -113,7 +117,8 @@ async def vless_ws(websocket: WebSocket):
         async def ws_to_remote() -> None:
             assert remote_writer is not None
             while True:
-                data = await websocket.receive_bytes()
+                msg = await websocket.receive()
+                data = msg.get("bytes") or (msg.get("text") or "").encode()
                 if not data:
                     break
                 remote_writer.write(data)
