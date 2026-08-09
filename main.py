@@ -1,4 +1,5 @@
 import asyncio
+import os
 from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
@@ -6,7 +7,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 UUID = "41e28d55-4429-4bc8-ba4a-40ea8b7adc75"
-PORT = 80
+PORT = int(os.environ.get("PORT", "80"))
 
 IDBYTES = bytes.fromhex(UUID.replace("-", ""))
 app = FastAPI(title="Railway VLESS WS")
@@ -146,4 +147,4 @@ async def vless_ws(websocket: WebSocket):
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("railway_vless_ws:app", host="0.0.0.0", port=PORT, log_level="info")
+    uvicorn.run("main:app", host="0.0.0.0", port=PORT, log_level="info")
