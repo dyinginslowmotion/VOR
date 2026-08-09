@@ -118,19 +118,24 @@ async def vless_ws(websocket: WebSocket, uuid: str):
             assert remote_writer is not None
             while True:
                 msg = await websocket.receive()
+                if msg["type"] == "websocket.disconnect":
+                    break
                 data = msg.get("bytes") or (msg.get("text") or "").encode()
                 if not data:
-                    break
+                    continue
                 remote_writer.write(data)
                 await remote_writer.drain()
 
         async def remote_to_ws() -> None:
             assert remote_reader is not None
+            first = True
             while True:
                 data = await remote_reader.read(4096)
                 if not data:
                     break
-                await websocket.send_bytes(data)
+                payload = (b"\x00\x00" + data) if first else data
+                first = False
+                await websocket.send_bytes(payload)
 
         ws_to_remote_task = asyncio.create_task(ws_to_remote())
         remote_to_ws_task = asyncio.create_task(remote_to_ws())
